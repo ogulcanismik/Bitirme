@@ -1,0 +1,7 @@
+# Redis: kayan pencere (TTL dedup), RSSI oylari ve dara ornekleri.
+# Gecmis ve kalibrasyon etiketleri SQLite dosyasindadir (backend/data).
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"

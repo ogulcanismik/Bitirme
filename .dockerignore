@@ -1,0 +1,11 @@
+.git
+.cursor
+firmware
+**/.env
+**/secrets.h
+**/__pycache__
+**/.pytest_cache
+**/*.pyc
+**/*.db
+**/*.db-*
+firmware/**/*.log

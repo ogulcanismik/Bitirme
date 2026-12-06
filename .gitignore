@@ -1,0 +1,25 @@
+# Cursor
+.cursor/
+
+# Documentation, reports, and generated summaries
+docs/
+*.md
+*.pdf
+
+# Secrets and local environment
+.env
+**/.env
+**/secrets.h
+
+# Python
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/*.db
+**/*.db-*
+
+# Firmware build logs
+**/*.log
+
+# Frontend hosting leftovers
+.vercel

@@ -1,0 +1,28 @@
+# fly.toml app configuration file generated for winter-sunrise-5707 on 2026-11-08T17:37:30+03:00
+#
+# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
+#
+
+app = 'winter-sunrise-5707'
+primary_region = 'ams'
+
+[build]
+[env]
+  # Bellek ici TTL. Fly Redis acilinca bu satir kalkar; URL secret olarak gelir.
+  REDIS_URL = 'memory'
+  # Panel baska sitede. Tarayici bu origin'lerden Fly API'ye istek atar.
+  CORS_ORIGINS = 'https://ogulcanismik.com,https://www.ogulcanismik.com'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+[[vm]]
+  memory = '512mb'
+  cpu_kind = 'shared'
+  cpus = 1
+  memory_mb = 512
