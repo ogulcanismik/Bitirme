@@ -33,8 +33,8 @@
 
 | Area | Technology | Used for |
 |---|---|---|
-| Hardware | 3 × ESP32-WROOM-32D, 2.4 GHz access point | Radio sensing nodes and their upload link |
-| Firmware | C/C++, Arduino core for ESP32, ESP-IDF Wi-Fi promiscuous API | Probe-request sniffing with channel hopping |
+| Hardware | 3 × ESP32-WROOM-32D, 2.4 GHz access point | Radio sensing nodes |
+| Firmware | C/C++, Arduino core for ESP32 | Probe-request sniffing with channel hopping |
 | | NimBLE-Arduino 2.x | Passive BLE advertisement scanning |
 | | HTTPClient, WiFiClientSecure | HTTPS upload of JSON batches |
 | | WebServer, DNSServer, Preferences (NVS) | Setup portal and settings kept in flash |
@@ -44,8 +44,6 @@
 | Analytics | NumPy, scikit-learn | Numeric support; least-squares line fit is implemented and tested |
 | Frontend | HTML, CSS, JavaScript (ES modules), SVG, WebSocket API | Dashboard, history chart, heatmap, teaching form |
 | Deployment | Docker, Docker Compose, Fly.io | Container image, local Redis, public hosting |
-| Testing | pytest, FastAPI TestClient, custom node simulator | Automated tests and hardware-free runs |
-| Documentation | LaTeX (Overleaf), Yeditepe report template | Final project report |
 
 ## Diagrams
 
