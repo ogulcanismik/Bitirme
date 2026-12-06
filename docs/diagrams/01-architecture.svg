@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="760" height="300" viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#374151"/>
+    </marker>
+  </defs>
+  <rect width="100%" height="100%" fill="#ffffff"/>
+  <g font-size="12">
+    <rect x="15" y="25" width="150" height="62" rx="8" fill="#eef6f4" stroke="#2f8f7f" stroke-width="1.5"/>
+    <text x="90" y="50" text-anchor="middle" font-weight="600">Node 1 (ESP32)</text>
+    <text x="90" y="68" text-anchor="middle" font-size="10.5">Wi-Fi probes + BLE</text>
+    <rect x="15" y="119" width="150" height="62" rx="8" fill="#eef6f4" stroke="#2f8f7f" stroke-width="1.5"/>
+    <text x="90" y="144" text-anchor="middle" font-weight="600">Node 2 (ESP32)</text>
+    <text x="90" y="162" text-anchor="middle" font-size="10.5">Wi-Fi probes + BLE</text>
+    <rect x="15" y="213" width="150" height="62" rx="8" fill="#eef6f4" stroke="#2f8f7f" stroke-width="1.5"/>
+    <text x="90" y="238" text-anchor="middle" font-weight="600">Node 3 (ESP32)</text>
+    <text x="90" y="256" text-anchor="middle" font-size="10.5">Wi-Fi probes + BLE</text>
+
+    <rect x="215" y="119" width="120" height="62" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+    <text x="275" y="146" text-anchor="middle" font-weight="600">Access point</text>
+    <text x="275" y="164" text-anchor="middle" font-size="10.5">2.4 GHz Wi-Fi</text>
+
+    <line x1="165" y1="56" x2="213" y2="135" stroke="#374151" stroke-width="1.4" marker-end="url(#a1)"/>
+    <line x1="165" y1="150" x2="213" y2="150" stroke="#374151" stroke-width="1.4" marker-end="url(#a1)"/>
+    <line x1="165" y1="244" x2="213" y2="165" stroke="#374151" stroke-width="1.4" marker-end="url(#a1)"/>
+
+    <rect x="385" y="12" width="225" height="276" rx="10" fill="#ffffff" stroke="#134e4a" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <text x="497" y="32" text-anchor="middle" font-size="11" fill="#134e4a" font-weight="600">Server (Fly.io container)</text>
+
+    <rect x="400" y="45" width="190" height="70" rx="8" fill="#e2efec" stroke="#2f8f7f" stroke-width="1.5"/>
+    <text x="495" y="70" text-anchor="middle" font-weight="600">FastAPI service</text>
+    <text x="495" y="87" text-anchor="middle" font-size="10.5">hash, vote, offset, line</text>
+    <text x="495" y="103" text-anchor="middle" font-size="10.5">REST + WebSocket</text>
+
+    <rect x="400" y="140" width="190" height="56" rx="8" fill="#fff7ed" stroke="#c2410c" stroke-width="1.5"/>
+    <text x="495" y="163" text-anchor="middle" font-weight="600">Redis window</text>
+    <text x="495" y="181" text-anchor="middle" font-size="10.5">90 s TTL, hashed keys only</text>
+
+    <rect x="400" y="218" width="190" height="56" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+    <text x="495" y="241" text-anchor="middle" font-weight="600">PostgreSQL / SQLite</text>
+    <text x="495" y="259" text-anchor="middle" font-size="10.5">history, teaching, line</text>
+
+    <line x1="335" y1="140" x2="398" y2="95" stroke="#374151" stroke-width="1.4" marker-end="url(#a1)"/>
+    <text x="275" y="98" text-anchor="middle" font-size="10" fill="#374151">HTTPS JSON batch</text>
+    <text x="275" y="111" text-anchor="middle" font-size="10" fill="#374151">every cycle</text>
+
+    <line x1="470" y1="115" x2="470" y2="138" stroke="#374151" stroke-width="1.4" marker-end="url(#a1)" marker-start="url(#a1)"/>
+    <path d="M590,108 C610,140 610,215 592,238" fill="none" stroke="#374151" stroke-width="1.4" marker-end="url(#a1)" marker-start="url(#a1)"/>
+
+    <rect x="640" y="45" width="110" height="80" rx="8" fill="#eef6f4" stroke="#2f8f7f" stroke-width="1.5"/>
+    <text x="695" y="72" text-anchor="middle" font-weight="600">Dashboard</text>
+    <text x="695" y="90" text-anchor="middle" font-size="10.5">web browser</text>
+    <text x="695" y="107" text-anchor="middle" font-size="10.5">counts only</text>
+    <line x1="590" y1="70" x2="638" y2="70" stroke="#374151" stroke-width="1.4" marker-end="url(#a1)"/>
+    <line x1="638" y1="100" x2="592" y2="100" stroke="#374151" stroke-width="1.4" marker-end="url(#a1)"/>
+    <text x="625" y="63" text-anchor="middle" font-size="9.5">live</text>
+    <text x="625" y="114" text-anchor="middle" font-size="9.5">teach</text>
+  </g>
+</svg>

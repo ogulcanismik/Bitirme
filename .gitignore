@@ -2,8 +2,11 @@
 .cursor/
 
 # Documentation, reports, and generated summaries
-docs/
+# The README and its diagrams are published; everything else stays local.
+docs/*
+!docs/diagrams/
 *.md
+!/README.md
 *.pdf
 
 # Secrets and local environment
