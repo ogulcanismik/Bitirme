@@ -8,21 +8,21 @@
 2. Filtered raw 802.11 frames down to probe requests and recorded the sender address, signal strength (RSSI, dBm), channel, and time.
 3. Stored observations in fixed-size static ring buffers (64 Wi-Fi and 64 BLE entries) with no heap allocation. A repeated address keeps one slot and only its strongest reading.
 4. Sent each cycle as one JSON batch over HTTPS. If an upload fails, the buffers are kept for the next attempt. After three consecutive failures, the board restarts itself.
-5. Added a setup portal. A board without saved network settings, or one booted with the BOOT button held, opens its own access point. Wi-Fi credentials, node number (1 to 3), and the server address can then be entered from a phone and are saved in flash, with no reprogramming.
+5. Added a setup portal. A board without saved network settings, or one booted with the BOOT button held, opens its own access point (`OccupancyNode-Setup`, page at 192.168.4.1). From a phone you enter the Wi-Fi credentials, node number (1 to 3), and server address; the board saves them in flash. No reprogramming.
 
 ### Counting server (backend)
 
 1. Built an API that receives batches, computes the estimate, and pushes it live to open dashboards over WebSocket.
-2. **Privacy:** every address is replaced by a truncated SHA-256 hash before it is stored. Raw addresses do not appear in stored keys, database rows, API responses, or server logs.
-3. **Sliding-window deduplication:** each device is kept in a 90-second expiring window, separately for Wi-Fi and BLE, with the strongest reading from each node.
-4. **Spatial consensus (2 of 3 nodes):** a device counts as inside only if at least two nodes heard it and the strongest reading is at or above −70 dBm. A device heard by one node only (a passer-by in the corridor) is rejected.
-5. **Hysteresis:** a device already inside stays inside down to −82 dBm, so a phone put in a pocket is not dropped.
-6. **No double counting:** the device count is the larger of the Wi-Fi and BLE counts, not their sum.
-7. **Smoothing:** the published device count is the 75th percentile of the last 30 twenty-second peaks (about 10 minutes), so one noisy cycle does not move the number.
-8. **Automatic zero-point offset:** the empty-room device count (printers, access points, and so on) is learned as the 10th percentile of recent counts and subtracted automatically.
-9. **Headcount mapping and teaching:** headcount = round(slope × (devices − offset) + intercept). The operator types the real number of people, and the line moves toward it at once. It can be reset to the defaults.
-10. **History:** one point every 20 seconds is stored in a database, kept for 48 hours, and served for the chart.
-11. **Room heatmap:** a coarse 10×10 map of which part of the room is busier. Each device is placed at the signal-weighted centre of the three node positions on a virtual triangle, so no floor-plan survey is needed.
+2. Hashed every address on arrival (SHA-256, first 16 hex characters). Raw addresses never reach stored keys, database rows, API responses, or server logs.
+3. Deduplicated with a 90-second expiring window in Redis, one per radio, keeping the strongest reading from each node.
+4. Decided room membership by spatial consensus. A device counts as inside only if at least two of the three nodes heard it and the strongest reading is at or above −70 dBm. A passer-by in the corridor, heard by one node only, is rejected.
+5. Added hysteresis. A device already inside stays inside while two nodes still hear it and its strongest reading stays at or above −82 dBm. Pocketing a phone doesn't drop it.
+6. Took the larger of the Wi-Fi and BLE counts, not their sum, so one phone on both radios counts once.
+7. Smoothed the published device count: the 75th percentile of the last 30 twenty-second peaks (about 10 minutes). A lasting rise shows up in about 3 minutes; a lasting drop takes about 7. One noisy cycle moves nothing.
+8. Learned the empty-room offset (printers, access points) as the 10th percentile of the last 180 counts, and subtracted it. Until 10 samples exist, the default is 1.6 devices.
+9. Mapped devices to people: headcount = round(slope × (devices − offset) + intercept), never below 0. When the operator types the real headcount, the line closes half the gap in one step. A reset restores the defaults (slope 0.68, intercept 0.2).
+10. Stored one history point every 20 seconds, kept for 48 hours, for the chart.
+11. Drew a coarse 10×10 heatmap of where the room is busier. Each device sits at the signal-weighted centre of three node positions on a virtual triangle. No floor-plan survey.
 
 ### Dashboard (frontend)
 
@@ -41,7 +41,7 @@
 | Backend | Python 3.12, FastAPI, Uvicorn, Pydantic v2 | REST API, request validation, WebSocket live push |
 | Window store | Redis (fakeredis fallback) | 90 s expiring deduplication window, node status, offset samples |
 | Database | SQLite (local), PostgreSQL via psycopg 3 (cloud) | History points, teaching labels, the saved line |
-| Analytics | NumPy, scikit-learn | Numeric support; least-squares line fit is implemented and tested |
+| Analytics | NumPy, scikit-learn | Least-squares line fit from teaching labels (tested, not used by the live estimate) |
 | Frontend | HTML, CSS, JavaScript (ES modules), SVG, WebSocket API | Dashboard, history chart, heatmap, teaching form |
 | Deployment | Docker, Docker Compose, Fly.io | Container image, local Redis, public hosting |
 
@@ -69,7 +69,7 @@ Run on every batch and every dashboard request.
 
 ![Spatial consensus](docs/diagrams/04-spatial-consensus.svg)
 
-Agreement between nodes replaces wall geometry, so no floor plan is needed.
+Phone A is heard by all three nodes and counts. Phone B, in the corridor, is heard by node 2 only and gets rejected. Node agreement does the job a floor plan would.
 
 ### Device states
 
