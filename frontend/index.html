@@ -64,9 +64,6 @@
               <dd id="intercept">—</dd>
             </div>
           </dl>
-          <p class="cal-note">
-            Background is the empty-room device count. It is subtracted before the line maps devices to people.
-          </p>
         </article>
       </section>
 
@@ -136,7 +133,6 @@
           <div class="panel-head">
             <div>
               <h2>Heatmap</h2>
-              <p class="panel-sub">Live. A phone heard by only one node is drawn on that node.</p>
             </div>
           </div>
           <div class="heat-stage" id="heat-stage">
@@ -149,7 +145,6 @@
           <div class="panel-head">
             <div>
               <h2>Nodes</h2>
-              <p class="panel-sub">Last Wi-Fi probe batch and BLE advert batch on each ESP32.</p>
             </div>
           </div>
           <div id="nodes" class="nodes"></div>
@@ -174,10 +169,6 @@
         <p id="teach-note" class="cal-note">The line starts at the default. One count is enough to move it.</p>
       </section>
 
-      <footer class="pipeline">
-        ESP32 time-slice (Wi-Fi probes, then BLE) → batch JSON POST → 2-of-3 RSSI vote → Redis
-        sliding window → background offset → linear headcount
-      </footer>
     </div>
     <script type="module" src="./dashboard.js?v=2"></script>
   </body>

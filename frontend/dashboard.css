@@ -68,8 +68,7 @@ input {
 .updated,
 .cal-note,
 .stat p,
-.node-seen,
-.pipeline {
+.node-seen {
   color: var(--muted);
 }
 
@@ -535,12 +534,6 @@ button:focus-visible {
 
 .meter.ble > span {
   background: var(--blue);
-}
-
-.pipeline {
-  margin: 18px 4px 0;
-  font-size: 0.85rem;
-  line-height: 1.5;
 }
 
 @media (max-width: 800px) {
