@@ -362,42 +362,6 @@ def nudge_line(
     return new_slope, new_intercept
 
 
-def fit_line(labels: list[tuple[int, int]], zero_offset_value: float) -> tuple[float, float] | None:
-    """
-    Etiketli (cihaz, kisi) ciftlerinden dogru uydurur.
-    Ozellik: active_devices - dara. Hedef: sayilan kisi.
-    En az 3 etiket gerekir; yoksa cagiran varsayilan katsayiyi kullanir.
-    Donus: (slope, intercept) veya None.
-    """
-
-    # Adim 1: uc nokta olmadan dogru savunmada anlamsiz, varsayilana birak.
-    if len(labels) < 3:
-        return None
-
-    # Adim 2: her etiket icin dara dusulmus cihaz sayisi (X) ve kisi (y).
-    features = []
-    targets = []
-    for devices, people in labels:
-        features.append([float(devices) - float(zero_offset_value)])
-        targets.append(int(people))
-
-    # Adim 3: ordinary least squares. sklearn LinearRegression = dogru fit.
-    # Bozuk matriste sayim dusmesin diye None doneriz.
-    try:
-        from sklearn.linear_model import LinearRegression
-
-        model = LinearRegression()
-        model.fit(features, targets)
-        slope = float(model.coef_[0])
-        intercept = float(model.intercept_)
-    except Exception:
-        return None
-
-    if not math.isfinite(slope) or not math.isfinite(intercept):
-        return None
-    return slope, intercept
-
-
 def iso_from_ms(now_ms: int) -> str:
     """Unix milisaniyeyi UTC ISO yazar. Panel Date.parse ile okur. Ornek: ...Z"""
 

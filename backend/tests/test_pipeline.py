@@ -315,17 +315,6 @@ def test_mean_heat_grids_is_cellwise() -> None:
     assert pipeline.mean_heat_grids([]) == [0.0] * count
 
 
-def test_fit_line_needs_three_labels() -> None:
-    """Iki etiket yetmez. Uc nokta (2,1), (4,2), (6,3) egim 0.5, kayma 0."""
-
-    assert pipeline.fit_line([(2, 1), (4, 2)], 0.0) is None
-    fitted = pipeline.fit_line([(2, 1), (4, 2), (6, 3)], 0.0)
-    assert fitted is not None
-    slope, intercept = fitted
-    assert abs(slope - 0.5) < 1e-6
-    assert abs(intercept - 0.0) < 1e-6
-
-
 def test_repeat_mac_counts_once(tmp_path, monkeypatch) -> None:
     """
     Ayni MAC ayni node'dan iki kez gelse de bir kimliktir.

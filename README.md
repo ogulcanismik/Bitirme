@@ -41,7 +41,7 @@
 | Backend | Python 3.12, FastAPI, Uvicorn, Pydantic v2 | REST API, request validation, WebSocket live push |
 | Window store | Redis (fakeredis fallback) | 90 s expiring deduplication window, node status, offset samples |
 | Database | SQLite (local), PostgreSQL via psycopg 3 (cloud) | History points, teaching labels, the saved line |
-| Analytics | NumPy, scikit-learn | Least-squares line fit from teaching labels (tested, not used by the live estimate) |
+| Teaching | One saved lesson at a time | Moves slope and intercept halfway toward the counted people |
 | Frontend | HTML, CSS, JavaScript (ES modules), SVG, WebSocket API | Dashboard, history chart, heatmap, teaching form |
 | Deployment | Docker, Docker Compose, Fly.io | Container image, local Redis, public hosting |
 
