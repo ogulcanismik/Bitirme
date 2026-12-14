@@ -63,8 +63,6 @@ input {
   letter-spacing: -0.03em;
 }
 
-.brand p,
-.status-note,
 .panel-sub,
 .hero-unit,
 .updated,
@@ -73,11 +71,6 @@ input {
 .node-seen,
 .pipeline {
   color: var(--muted);
-}
-
-.brand p {
-  margin: 4px 0 0;
-  font-size: 0.92rem;
 }
 
 .mark {
@@ -154,15 +147,11 @@ button:focus-visible {
   color: #2a1410;
 }
 
-.status-note {
-  margin: 10px 0 22px;
-  font-size: 0.92rem;
-}
-
 .hero {
   display: grid;
   grid-template-columns: 1.15fr 0.85fr;
   gap: 16px;
+  margin-top: 22px;
 }
 
 .hero-card,
@@ -455,9 +444,17 @@ button:focus-visible {
   background: var(--teal);
 }
 
+/* room-row: heatmap solda, node kartlari sagda alt alta. */
+.room-row {
+  display: grid;
+  grid-template-columns: minmax(280px, 420px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
 .nodes {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr;
   gap: 12px;
 }
 
@@ -556,6 +553,7 @@ button:focus-visible {
 
   .hero,
   .stats,
+  .room-row,
   .nodes,
   .cal-grid {
     grid-template-columns: 1fr;

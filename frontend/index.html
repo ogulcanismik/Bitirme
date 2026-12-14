@@ -14,7 +14,7 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Outfit:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./dashboard.css" />
+    <link rel="stylesheet" href="./dashboard.css?v=2" />
   </head>
   <body>
     <div class="page">
@@ -27,7 +27,6 @@
           </svg>
           <div>
             <h1>Indoor occupancy</h1>
-            <p>Three ESP32 nodes · 2-of-3 RSSI vote · addresses stay on the server</p>
           </div>
         </div>
         <div class="top-actions">
@@ -38,7 +37,6 @@
           <span id="badge" class="badge demo">No API</span>
         </div>
       </header>
-      <p id="status-note" class="status-note">This room is simulated.</p>
 
       <section class="hero">
         <article class="hero-card">
@@ -133,28 +131,30 @@
         <p id="chart-note" class="chart-note" hidden></p>
       </section>
 
-      <section class="panel" id="heat-panel">
-        <div class="panel-head">
-          <div>
-            <h2>Heatmap</h2>
-            <p class="panel-sub">Live. A phone heard by only one node is drawn on that node.</p>
+      <div class="room-row">
+        <section class="panel" id="heat-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Heatmap</h2>
+              <p class="panel-sub">Live. A phone heard by only one node is drawn on that node.</p>
+            </div>
           </div>
-        </div>
-        <div class="heat-stage" id="heat-stage">
-          <div class="heat-grid" id="heat-grid" role="img" aria-label="Room heatmap"></div>
-        </div>
-        <p id="heat-note" class="heat-note">The room has no inside devices.</p>
-      </section>
+          <div class="heat-stage" id="heat-stage">
+            <div class="heat-grid" id="heat-grid" role="img" aria-label="Room heatmap"></div>
+          </div>
+          <p id="heat-note" class="heat-note">The room has no inside devices.</p>
+        </section>
 
-      <section class="panel">
-        <div class="panel-head">
-          <div>
-            <h2>Nodes</h2>
-            <p class="panel-sub">Last Wi-Fi probe batch and BLE advert batch on each ESP32.</p>
+        <section class="panel" id="nodes-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Nodes</h2>
+              <p class="panel-sub">Last Wi-Fi probe batch and BLE advert batch on each ESP32.</p>
+            </div>
           </div>
-        </div>
-        <div id="nodes" class="nodes"></div>
-      </section>
+          <div id="nodes" class="nodes"></div>
+        </section>
+      </div>
 
       <section class="panel" id="teach-panel">
         <div class="panel-head">
@@ -179,6 +179,6 @@
         sliding window → background offset → linear headcount
       </footer>
     </div>
-    <script type="module" src="./dashboard.js"></script>
+    <script type="module" src="./dashboard.js?v=2"></script>
   </body>
 </html>

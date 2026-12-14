@@ -561,33 +561,21 @@ function visiblePoints() {
  */
 function statusCopy(kind) {
   if (kind === 'live') {
-    return { badge: 'Live', note: 'Readings come from the occupancy API.', cls: 'badge live' };
+    return { badge: 'Live', cls: 'badge live' };
   }
   if (kind === 'connecting') {
-    return { badge: 'Connecting', note: 'Contacting the occupancy API.', cls: 'badge connecting' };
+    return { badge: 'Connecting', cls: 'badge connecting' };
   }
   if (kind === 'stale') {
-    return { badge: 'Link interrupted', note: 'The last live sample stays on screen.', cls: 'badge warn' };
+    return { badge: 'Link interrupted', cls: 'badge warn' };
   }
   if (kind === 'fallback') {
-    return {
-      badge: 'API offline',
-      note: 'The occupancy API did not answer. This room is simulated.',
-      cls: 'badge warn',
-    };
+    return { badge: 'API offline', cls: 'badge warn' };
   }
   if (kind === 'unconfigured') {
-    return {
-      badge: 'No API',
-      note: 'Set API_BASE at the top of dashboard.js to attach FastAPI. This room is simulated.',
-      cls: 'badge demo',
-    };
+    return { badge: 'No API', cls: 'badge demo' };
   }
-  return {
-    badge: 'Demo data',
-    note: 'Demo is selected. Switch to Live when the nodes are posting.',
-    cls: 'badge demo',
-  };
+  return { badge: 'Demo data', cls: 'badge demo' };
 }
 
 /*
@@ -1029,7 +1017,6 @@ function paint() {
   const badge = document.getElementById('badge');
   badge.textContent = copy.badge;
   badge.className = copy.cls;
-  document.getElementById('status-note').textContent = copy.note;
 
   const modeButtons = document.querySelectorAll('[data-mode]');
   for (let i = 0; i < modeButtons.length; i++) {
