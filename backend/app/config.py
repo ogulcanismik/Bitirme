@@ -128,8 +128,8 @@ class Settings:
         # Panel 20 sn'den sik kareleri zaten tek noktada birlestirir.
         self.history_interval_ms = 20000
 
-        # history_keep_ms: bundan eski satirlar silinir (48 saat, milisaniye).
-        self.history_keep_ms = 48 * 60 * 60 * 1000
+        # history_keep_ms: bundan eski satirlar silinir (7 gun, milisaniye).
+        self.history_keep_ms = 7 * 24 * 60 * 60 * 1000
 
         # sqlite_path: gecmis ve kalibrasyon etiketleri. Redis restart yemez.
         sqlite_env = os.getenv("SQLITE_PATH", "")

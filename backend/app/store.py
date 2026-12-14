@@ -696,7 +696,7 @@ def append_history_if_due(
             "INSERT INTO history (t_ms, headcount, active_devices) VALUES (?, ?, ?)",
             (now_ms, int(headcount), float(active_devices)),
         )
-        # 48 saatten eski noktalari at. Grafik 24 saat ister.
+        # 7 gunden eski noktalari at. history_keep_ms kadar satir kalir.
         cutoff = now_ms - settings.history_keep_ms
         _exec(conn, "DELETE FROM history WHERE t_ms < ?", (cutoff,))
         conn.commit()
