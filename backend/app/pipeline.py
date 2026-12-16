@@ -308,13 +308,53 @@ def percentile_10(values: list[int]) -> float:
 
 def zero_offset(samples: list[int], default_offset: float, minimum_samples: int) -> float:
     """
-    Dara (zero-point). Yeterli ornek yoksa panel varsayilani (1.6 cihaz).
-    samples: son pencerelerdeki active_devices degerleri (adet).
+    Kisa listenin %10'u. Yeterli ornek yoksa panel varsayilani (1.6 cihaz).
+    samples: kapanmis kova tepeleri (cihaz).
+    Yayinlanan dara bu fonksiyon degil, hold_background ile tutulur.
     """
 
     if len(samples) < minimum_samples:
         return default_offset
     return percentile_10(samples)
+
+
+def hold_background(
+    held: float,
+    floor: float,
+    now_ms: int,
+    raised_at_ms: int,
+    rise_step: float,
+    rise_interval_ms: int,
+) -> tuple[float, int]:
+    """
+    Tutulan dara (cihaz).
+    floor: son 5 dk kapanmis kova tepelerinin %10'u.
+    floor daha kucukse hemen onu al. Sessiz oda bir saati beklemez.
+    floor daha buyukse saatte en fazla rise_step cihaz cik.
+    Dolu bir saat kalabaligi dara yapmasin diye yukselme yavastir.
+    Donus: (yeni dara, yukselmenin sayildigi zaman, unix milisaniye).
+    """
+
+    # Sessiz taban hemen kazanir. Saat beklemek dolu odayi dara yapardi.
+    if floor < held:
+        return float(floor), int(now_ms)
+    if floor == held:
+        return float(held), int(raised_at_ms)
+    if rise_interval_ms <= 0 or rise_step <= 0:
+        return float(held), int(raised_at_ms)
+
+    # elapsed: son yukselmeden beri gecen sure (milisaniye). Negatif saat kaymasinda bekle.
+    elapsed = int(now_ms) - int(raised_at_ms)
+    if elapsed < rise_interval_ms:
+        return float(held), int(raised_at_ms)
+
+    # steps: kac tam saat. Her saat en fazla rise_step cihaz. Tabanin ustune cikilmaz.
+    steps = elapsed // int(rise_interval_ms)
+    raised = float(held) + (steps * float(rise_step))
+    if raised > floor:
+        raised = float(floor)
+    new_raised_at = int(raised_at_ms) + (steps * int(rise_interval_ms))
+    return raised, new_raised_at
 
 
 def nudge_line(

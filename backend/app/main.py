@@ -31,11 +31,12 @@ from app.pipeline import (
     estimate_headcount,
     heat_grid,
     heatmap_view,
+    hold_background,
     iso_from_ms,
     nudge_line,
+    percentile_10,
     percentile_level,
     round_devices,
-    zero_offset,
 )
 from app.schemas import (
     CalibrationResult,
@@ -53,6 +54,48 @@ log = logging.getLogger("uvicorn.error")
 
 # sockets: acik /ws/live istemcileri. Tek surec, oda basi birkac panel.
 sockets: set[WebSocket] = set()
+
+
+def background_for_estimate(now_ms: int) -> float:
+    """
+    Yayinlanan dara (cihaz).
+    Postgres'te tutulan deger vardir. Yoksa 1.6.
+    Son 5 dk doluysa taban bu degeri hemen asagi ceker, saatte en fazla 1 yukari.
+    Redis listesi kisa penceredir. Makine yeniden baslayinca silinir; tutulan sayi kalir.
+    """
+
+    stored = store.load_background()
+    if stored is None:
+        # held: henuz olculmemis bos oda. Panel varsayilani 1.6 cihaz.
+        held = float(settings.default_zero_offset)
+        # raised_at: saat bu pencereden sonra baslar. Eski bir kalabalik hemen eklenmesin.
+        raised_at = int(now_ms)
+    else:
+        held = float(stored[0])
+        raised_at = int(stored[1])
+
+    samples = store.dara_samples()
+    # 5 dk dolmadan taban guvenilmez. Tutulan sayi (veya 1.6) oldugu gibi kalir.
+    if len(samples) < settings.dara_floor_samples:
+        return held
+
+    # floor: son 5 dk kapanmis kova tepelerinin %10'u (cihaz).
+    floor = percentile_10(samples)
+    new_held, new_raised = hold_background(
+        held,
+        floor,
+        now_ms,
+        raised_at,
+        settings.dara_rise_step,
+        settings.dara_rise_interval_ms,
+    )
+    # Ilk dolu pencerede saati yaz. Sonra yalniz deger veya saat degisince yaz.
+    must_save = stored is None
+    if abs(new_held - held) >= 0.001 or new_raised != raised_at:
+        must_save = True
+    if must_save:
+        store.save_background(new_held, new_raised)
+    return new_held
 
 
 def line_for_estimate(offset: float) -> tuple[float, float]:
@@ -109,9 +152,15 @@ def refresh_estimate(now_ms: int | None = None) -> dict:
     )
     active_devices = float(round_devices(center))
 
-    # Adim 2: dara. 10 ornekten azsa 1.6 cihaz. Ornekler ham sayimdir.
-    samples = store.dara_samples()
-    offset = zero_offset(samples, settings.default_zero_offset, settings.dara_min_samples)
+    # Kova kapaniyorsa oturmus tepeyi 5 dk tabanina yaz. Sonra dara okunur.
+    # Acilis anindaki kismi sayim (yalniz ilk kart) tabani asagi cekmesin.
+    if store.history_bucket_due(now_ms, nodes_online):
+        settled = store.latest_average_sample()
+        if settled is not None:
+            store.push_dara_sample(settled)
+
+    # Adim 2: tutulan dara. 5 dk dolmadan 1.6 veya onceki kayit.
+    offset = background_for_estimate(now_ms)
 
     # Adim 3: ogretim cizgisi. Ders yoksa panel varsayilani.
     slope, intercept = line_for_estimate(offset)
@@ -132,9 +181,8 @@ def refresh_estimate(now_ms: int | None = None) -> dict:
         nodes_online,
     )
     if history_kind == "insert":
-        # Ham sayim: dara sessiz odanin tabani kalsin, ortalama onu yumusatmasin.
-        store.push_dara_sample(raw_devices)
-        # Yeni 20 sn kovasi. Ilk deger kismi olabilir; sonraki POST onu yeniler.
+        # Yeni 20 sn kovasi. Ilk deger kismi olabilir; sonraki POST tepesini yukari ceker.
+        # Dara ornegi burada degil, kova kapanirken (yukarida) yazildi.
         store.push_average_sample(raw_devices)
     elif history_kind == "update":
         # Ayni kova: sayim yalniz yukari cikar. Sonraki kismi POST tepeyi silmez.
@@ -154,7 +202,9 @@ def refresh_estimate(now_ms: int | None = None) -> dict:
         heatmap,
     )
 
-    return {"current": current, "nodes": nodes}
+    # raw_devices: simdi duyulan kontrollu sayim. 0 kisi dersi darayi buna ceker.
+    # Kamu JSON'una girmez; 10 dk yuzdeligi ekranda active_devices olarak kalir.
+    return {"current": current, "nodes": nodes, "raw_devices": raw_devices}
 
 
 def ws_payload(snapshot: dict) -> dict:
@@ -286,17 +336,38 @@ def nodes() -> dict:
 async def calibration_sample(body: CalibrationSample) -> CalibrationResult:
     """
     Ogretim: sayilan kisiyi, su anki tahminle karsilastir.
-    Fark egim ve kaymayi hemen ceker. Uc nokta beklenmez.
+    Pozitif sayi egim ve kaymayi ceker. 0 kisi bos oda olcumudur: dara,
+    o an duyulan cihaz sayisina cekilir. Cizgi o derste oynamaz.
     """
 
     now_ms = int(time.time() * 1000)
     # Ders, panelin gordugu kilitli sayiya yazilir. Once tahmini uret, sonra cizgiyi cek.
-    before = refresh_estimate(now_ms)["current"]
+    snapshot_before = refresh_estimate(now_ms)
+    before = snapshot_before["current"]
+    if int(body.people) == 0:
+        # Node yokken ham sayim 0'dir; bu bos oda degil, sessiz karttir. Darayi ezme.
+        if int(before["nodes_online"]) <= 0:
+            raise HTTPException(status_code=400, detail="no node online")
+        # raw_devices: simdi icerde sayilan radyolar. Ekran kilitli yuzdelik degil.
+        store.save_background(float(snapshot_before["raw_devices"]), now_ms)
+        snapshot = refresh_estimate(now_ms)
+        await broadcast(ws_payload(snapshot))
+        current = snapshot["current"]
+        return CalibrationResult(
+            ok=True,
+            samples=store.label_count(),
+            active_devices=int(float(current["active_devices"]) + 0.5),
+            people=0,
+            slope=current["slope"],
+            intercept=current["intercept"],
+            zero_offset=current["zero_offset"],
+        )
+
     smoothed = float(before["active_devices"])
     offset = float(before["zero_offset"])
     slope = float(before["slope"])
     intercept = float(before["intercept"])
-    # Ders, onceki tahmini (mevcut cizgi) gercege yaklastirir.
+    # Ders, onceki tahmini (mevcut cizgi) gercege yaklastirir. Dara ayni kalir.
     new_slope, new_intercept = nudge_line(slope, intercept, offset, smoothed, body.people)
     store.save_taught_line(new_slope, new_intercept)
     # labels.active_devices INTEGER. Pozitif sayida 0.5 yukari.

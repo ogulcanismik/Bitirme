@@ -73,11 +73,16 @@ class Settings:
         self.default_intercept = 0.2
         self.default_zero_offset = 1.6
 
-        # dara_min_samples: bu kadar ornek yoksa sabit dara (1.6) kullanilir.
-        self.dara_min_samples = 10
+        # dara_floor_samples: kapanmis kova tepesi, son 5 dk (15 * 20 sn).
+        # Bu listenin %10'u tabandir. Tek kacmis tarama tabani sifira cekmez.
+        self.dara_floor_samples = 15
 
-        # dara_max_samples: Redis listesinde tutulan son cihaz sayilari (adet).
-        self.dara_max_samples = 180
+        # dara_rise_step: taban tutulan daradan yuksekse saatte en fazla bu kadar cihaz.
+        # Dolu bir ders saati darayi kalabaliga tasimaz.
+        self.dara_rise_step = 1.0
+
+        # dara_rise_interval_ms: bir yukselme adimi (milisaniye). Bir saat.
+        self.dara_rise_interval_ms = 60 * 60 * 1000
 
         # average_window: ortanca kac ham sayima bakar (adet).
         # Yeni satir ~20 sn'de bir; 9 ornek yaklasik 3 dk. Tek ziplama ortancayi oynatmaz.

@@ -1209,7 +1209,7 @@ function onChartMove(event) {
 function teachNote(samples) {
   const count = num(samples, 0);
   if (count < 1) {
-    return 'No lessons yet. One count compares your number with the current estimate and moves the slope and intercept.';
+    return 'No lessons yet. A positive count moves the slope and intercept. Zero sets the background to the radios heard now.';
   }
   if (count === 1) {
     return '1 lesson applied. The slope and intercept moved toward that count.';

@@ -5,6 +5,8 @@ Oy kurali, dara, dogru ve HTTP sozlesmesi.
 Kamu JSON'da MAC olmamali. Redis anahtarinda da ham adres olmamali.
 """
 
+import time
+
 import fakeredis
 import pytest
 from fastapi.testclient import TestClient
@@ -178,6 +180,34 @@ def test_zero_offset_uses_default_until_enough_samples() -> None:
     """10 ornek yokken dara 1.6 kalir (acilistaki sifirlar tabani ezmesin)."""
 
     assert pipeline.zero_offset([0, 0, 0], 1.6, 10) == 1.6
+
+
+def test_hold_background_drops_immediately_and_rises_slowly() -> None:
+    """
+    Sessiz taban hemen iner. Dolu saat saatte 1 cihazdan fazla cikamaz.
+    3 saat ve taban 6 ise 4'ten 6'ya gelir, 7'ye degil.
+    """
+
+    hour = 60 * 60 * 1000
+    dropped, dropped_at = pipeline.hold_background(37.0, 4.0, 5_000, 0, 1.0, hour)
+    assert dropped == 4.0
+    assert dropped_at == 5_000
+
+    held, raised_at = pipeline.hold_background(4.0, 40.0, hour // 2, 0, 1.0, hour)
+    assert held == 4.0
+    assert raised_at == 0
+
+    held, raised_at = pipeline.hold_background(4.0, 40.0, hour, 0, 1.0, hour)
+    assert held == 5.0
+    assert raised_at == hour
+
+    held, raised_at = pipeline.hold_background(4.0, 40.0, 3 * hour, 0, 1.0, hour)
+    assert held == 7.0
+    assert raised_at == 3 * hour
+
+    capped, capped_at = pipeline.hold_background(4.0, 6.0, 5 * hour, 0, 1.0, hour)
+    assert capped == 6.0
+    assert capped_at == 5 * hour
 
 
 def test_one_lesson_moves_slope_and_intercept() -> None:
@@ -597,6 +627,90 @@ def test_calibration_one_lesson_moves_the_line(client) -> None:
     assert reset.status_code == 200
     assert abs(reset.json()["slope"] - 0.68) < 1e-6
     assert abs(reset.json()["intercept"] - 0.2) < 1e-6
+
+
+def test_busy_samples_do_not_raise_background(client) -> None:
+    """Son 5 dk 50 cihaz olsa da dara 1.6'da kalir. Saat dolmadan yukselmez."""
+
+    for _ in range(20):
+        store.push_dara_sample(50)
+    assert len(store.dara_samples()) == settings.dara_floor_samples
+
+    current = client.get("/occupancy/current")
+    assert current.status_code == 200
+    assert current.json()["zero_offset"] == 1.6
+
+    again = client.get("/occupancy/current")
+    assert again.json()["zero_offset"] == 1.6
+
+
+def test_quiet_floor_drops_held_background(client) -> None:
+    """Tutulan 37, 5 dk tabani 4 olunca hemen 4 olur."""
+
+    store.save_background(37.0, 0)
+    for _ in range(settings.dara_floor_samples):
+        store.push_dara_sample(4)
+
+    current = client.get("/occupancy/current")
+    assert current.status_code == 200
+    assert current.json()["zero_offset"] == 4.0
+
+
+def test_background_rises_one_device_per_hour(client) -> None:
+    """Tavan yuksekken iki saat, darayi 4'ten 6'ya cikarir. 50'ye ziplamaz."""
+
+    now_ms = int(time.time() * 1000)
+    store.save_background(4.0, now_ms - (2 * settings.dara_rise_interval_ms))
+    for _ in range(settings.dara_floor_samples):
+        store.push_dara_sample(50)
+
+    current = client.get("/occupancy/current")
+    assert current.status_code == 200
+    assert current.json()["zero_offset"] == 6.0
+
+
+def test_zero_people_sets_background_and_keeps_the_line(client) -> None:
+    """
+    0 kisi bos oda olcumudur. Dara o an duyulan cihaza cekilir.
+    Egim oynamaz, ders sayisi artmaz. Sifirlama darayi silmez.
+    Node yokken 0 kisi 400 doner.
+    """
+
+    idle = client.post("/calibration/sample", json={"people": 0})
+    assert idle.status_code == 400
+    assert client.get("/occupancy/current").json()["zero_offset"] == 1.6
+
+    client.post(
+        "/ingest",
+        json={
+            "node_id": 1,
+            "sent_at_ms": 1,
+            "wifi": [_wifi(INSIDE, -55)],
+            "ble": [],
+        },
+    )
+    client.post(
+        "/ingest",
+        json={
+            "node_id": 2,
+            "sent_at_ms": 2,
+            "wifi": [_wifi(INSIDE, -57)],
+            "ble": [],
+        },
+    )
+
+    labeled = client.post("/calibration/sample", json={"people": 0})
+    assert labeled.status_code == 200
+    result = labeled.json()
+    assert result["samples"] == 0
+    assert result["people"] == 0
+    assert abs(result["slope"] - 0.68) < 1e-6
+    assert abs(result["intercept"] - 0.2) < 1e-6
+    assert result["zero_offset"] == 1.0
+
+    reset = client.post("/calibration/reset")
+    assert reset.status_code == 200
+    assert abs(reset.json()["zero_offset"] - 1.0) < 1e-6
 
 
 def test_open_heat_bucket_is_replaced(tmp_path, monkeypatch) -> None:

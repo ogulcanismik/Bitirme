@@ -193,6 +193,18 @@ def init_db() -> None:
                 )
                 """,
             )
+            # background_offset: tutulan dara (cihaz) ve son yukselme zamani.
+            # Redis bellegi silinse de bos oda tabani kalir. Tek satir (id=1).
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS background_offset (
+                    id INTEGER PRIMARY KEY,
+                    device_offset DOUBLE PRECISION NOT NULL,
+                    raised_at_ms BIGINT NOT NULL
+                )
+                """,
+            )
         else:
             # history: grafik. t_ms sunucu unix milisaniye.
             _exec(
@@ -227,6 +239,18 @@ def init_db() -> None:
                     id INTEGER PRIMARY KEY,
                     slope REAL NOT NULL,
                     intercept REAL NOT NULL
+                )
+                """,
+            )
+            # background_offset: tutulan dara (cihaz) ve son yukselme zamani.
+            # Bellek Redis silinse de bu satir kalir. Tek satir (id=1).
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS background_offset (
+                    id INTEGER PRIMARY KEY,
+                    device_offset REAL NOT NULL,
+                    raised_at_ms INTEGER NOT NULL
                 )
                 """,
             )
@@ -637,17 +661,34 @@ def save_stable(held: int | None, pending: int | None, hits: int, ticks: int) ->
     )
 
 
+def latest_average_sample() -> int | None:
+    """
+    Acik 20 sn kovasinin tepesi (cihaz). Kova hic acilmadiysa None.
+    Dara, kova kapanirken bu tepeyi alir. Turun ilk kartinin kismi sayimi degil.
+    """
+
+    client = get_redis()
+    if client.llen("avg:samples") == 0:
+        return None
+    current = client.lindex("avg:samples", 0)
+    if current is None or current == "":
+        return None
+    return int(current)
+
+
 def push_dara_sample(active_devices: int) -> None:
     """
-    Yeni cihaz sayisini dara listesinin basina koy ve eskiyi kirp.
+    Kapanmis kovanin tepesini 5 dk taban listesinin basina koy.
     Yalniz en az bir node cevrimiciyken cagrilir; yoksa acilis 0'lari darayi ezer.
-    Buraya ham sayim gider: dara, ortalamanin degil sessiz odanin tabanidir.
+    Liste dara_floor_samples kadar kalir (15 kova, yaklasik 5 dk).
     """
 
     client = get_redis()
     client.lpush("dara:samples", str(int(active_devices)))
-    # LTRIM 0 .. max-1: en yeni max ornek kalir.
-    last_index = settings.dara_max_samples - 1
+    # LTRIM 0 .. max-1: en yeni 5 dk kalir. Eski dolu saat listeden duser.
+    last_index = settings.dara_floor_samples - 1
+    if last_index < 0:
+        last_index = 0
     client.ltrim("dara:samples", 0, last_index)
 
 
@@ -663,7 +704,7 @@ def append_history_if_due(
     gecmisi bastan ceker, eski sifiri geri getirmesin.
     Hicbir node yokken yazma: bos sunucu grafigi duz sifira bogmasin.
     Donus: "insert" yeni satir, "update" acik kova, "skip" node yok.
-    Dara ornegi yalniz insert'te itilir. Ortalama ornegi update'te yenilenir.
+    Dara ornegi kova kapanirken, ortalama ornegi bu kovanin tepesinde tutulur.
     """
 
     if nodes_online <= 0:
@@ -772,6 +813,51 @@ def load_labels() -> list[tuple[int, int]]:
     for devices, people in rows:
         labels.append((int(devices), int(people)))
     return labels
+
+
+def load_background() -> tuple[float, int] | None:
+    """
+    Tutulan dara ve son yukselme zamani. Kayit yoksa None; cagiran 1.6 kullanir.
+    Donus: (offset cihaz, raised_at_ms unix milisaniye).
+    """
+
+    conn = _connect_db()
+    try:
+        row = _exec(
+            conn,
+            "SELECT device_offset, raised_at_ms FROM background_offset WHERE id = 1",
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return None
+    return float(row[0]), int(row[1])
+
+
+def save_background(offset: float, raised_at_ms: int) -> None:
+    """
+    Tutulan darayi tek satirda saklar. Varsa gunceller, yoksa id=1 ile yazar.
+    offset: cihaz cinsinden bos oda tabani. raised_at_ms: son yukselmenin zamani.
+    """
+
+    conn = _connect_db()
+    try:
+        existing = _exec(conn, "SELECT id FROM background_offset WHERE id = 1").fetchone()
+        if existing is None:
+            _exec(
+                conn,
+                "INSERT INTO background_offset (id, device_offset, raised_at_ms) VALUES (1, ?, ?)",
+                (float(offset), int(raised_at_ms)),
+            )
+        else:
+            _exec(
+                conn,
+                "UPDATE background_offset SET device_offset = ?, raised_at_ms = ? WHERE id = 1",
+                (float(offset), int(raised_at_ms)),
+            )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def load_taught_line() -> tuple[float, float] | None:

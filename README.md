@@ -19,8 +19,8 @@
 5. Added hysteresis. A device already inside stays inside while two nodes still hear it and its strongest reading stays at or above −82 dBm. Pocketing a phone doesn't drop it.
 6. Took the larger of the Wi-Fi and BLE counts, not their sum, so one phone on both radios counts once.
 7. Smoothed the published device count: the 75th percentile of the last 30 twenty-second peaks (about 10 minutes). A lasting rise shows up in about 3 minutes; a lasting drop takes about 7. One noisy cycle moves nothing.
-8. Learned the empty-room offset (printers, access points) as the 10th percentile of the last 180 counts, and subtracted it. Until 10 samples exist, the default is 1.6 devices.
-9. Mapped devices to people: headcount = round(slope × (devices − offset) + intercept), never below 0. When the operator types the real headcount, the line closes half the gap in one step. A reset restores the defaults (slope 0.68, intercept 0.2).
+8. Learned the empty-room offset (printers, access points) from the 10th percentile of the last five minutes of settled counts. That floor is held: it drops as soon as the room is quieter, and rises by at most one device per hour. Until five minutes of counts exist, the default is 1.6 devices. The held value is stored in Postgres, so a restart does not relearn a busy room.
+9. Mapped devices to people: headcount = round(slope × (devices − offset) + intercept), never below 0. When the operator types a positive headcount, the line closes half the gap in one step. Saving 0 sets the background to the radios heard at that moment. A reset restores the defaults (slope 0.68, intercept 0.2) and leaves the background in place.
 10. Stored one history point every 20 seconds, kept for 48 hours, for the chart.
 11. Drew a coarse 10×10 heatmap of where the room is busier. Each device sits at the signal-weighted centre of three node positions on a virtual triangle. No floor-plan survey.
 
