@@ -39,6 +39,7 @@ from app.pipeline import (
     round_devices,
 )
 from app.schemas import (
+    BackgroundOffsetBody,
     CalibrationResult,
     CalibrationSample,
     CurrentResponse,
@@ -61,8 +62,15 @@ def background_for_estimate(now_ms: int) -> float:
     Yayinlanan dara (cihaz).
     Postgres'te tutulan deger vardir. Yoksa 1.6.
     Son 5 dk doluysa taban bu degeri hemen asagi ceker, saatte en fazla 1 yukari.
+    Elle kilit acikken kayitli sayi doner; taban onu degistirmez.
     Redis listesi kisa penceredir. Makine yeniden baslayinca silinir; tutulan sayi kalir.
     """
+
+    # Elle kilit varsa 5 dk tabani bu sayiyi ezmez. Saat de ilerlemez.
+    if store.background_is_hand():
+        stored_hand = store.load_background()
+        if stored_hand is not None:
+            return float(stored_hand[0])
 
     stored = store.load_background()
     if stored is None:
@@ -141,7 +149,7 @@ def refresh_estimate(now_ms: int | None = None) -> dict:
     # Ekran kilitliyken probe kesilir; Bluetooth sayisi durur.
     # Bluetooth kapali telefonda Wi-Fi sayiyi yukari ceker.
     raw_devices = controlled_count(ble_inside, wifi_inside)
-    # Adim 1c: son ~10 dk kova tepelerinin %75'i. Kisa ziplama ve kisa sessizlik yok.
+    # Adim 1c: son ~6 dk kova tepelerinin %60'i. Kisa ziplama ve kisa sessizlik yok.
     previous = store.average_samples()
     nodes, nodes_online = store.node_board(now_ms)
     center = percentile_level(
@@ -200,6 +208,7 @@ def refresh_estimate(now_ms: int | None = None) -> dict:
         iso_from_ms(now_ms),
         store.label_count(),
         heatmap,
+        store.background_is_hand(),
     )
 
     # raw_devices: simdi duyulan kontrollu sayim. 0 kisi dersi darayi buna ceker.
@@ -404,6 +413,54 @@ async def calibration_reset() -> CalibrationResult:
         ok=True,
         samples=0,
         active_devices=0,
+        people=0,
+        slope=current["slope"],
+        intercept=current["intercept"],
+        zero_offset=current["zero_offset"],
+    )
+
+
+@app.post("/calibration/background", response_model=CalibrationResult)
+async def calibration_background(body: BackgroundOffsetBody) -> CalibrationResult:
+    """
+    Darayi elle yazar ve kilitler.
+    5 dk sessiz taban bu sayiyi ezmez. Otomatik dugmesi kilidi acar.
+    offset: cihaz adedi.
+    """
+
+    now_ms = int(time.time() * 1000)
+    store.save_background(float(body.offset), now_ms)
+    store.set_background_hand(True)
+    snapshot = refresh_estimate(now_ms)
+    await broadcast(ws_payload(snapshot))
+    current = snapshot["current"]
+    return CalibrationResult(
+        ok=True,
+        samples=store.label_count(),
+        active_devices=int(float(current["active_devices"]) + 0.5),
+        people=0,
+        slope=current["slope"],
+        intercept=current["intercept"],
+        zero_offset=current["zero_offset"],
+    )
+
+
+@app.post("/calibration/background/auto", response_model=CalibrationResult)
+async def calibration_background_auto() -> CalibrationResult:
+    """
+    Elle dara kilidini acar.
+    Sonraki tahmin yine 5 dk tabanini kullanir. Girilen sayi baslangic olarak kalir.
+    """
+
+    now_ms = int(time.time() * 1000)
+    store.set_background_hand(False)
+    snapshot = refresh_estimate(now_ms)
+    await broadcast(ws_payload(snapshot))
+    current = snapshot["current"]
+    return CalibrationResult(
+        ok=True,
+        samples=store.label_count(),
+        active_devices=int(float(current["active_devices"]) + 0.5),
         people=0,
         slope=current["slope"],
         intercept=current["intercept"],

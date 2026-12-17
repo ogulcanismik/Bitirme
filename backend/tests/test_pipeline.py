@@ -98,6 +98,18 @@ def test_percentile_ignores_a_short_burst() -> None:
     assert pipeline.percentile_level(4, [], 30, 0.75) == 4.0
 
 
+def test_shorter_window_drops_sooner_than_the_old_gap() -> None:
+    """
+    18 kova ve %60. Sekiz yuksek kova sayiyi yukari alir (~3 dk).
+    On iki alcak kova sayiyi asagi alir (~4 dk). Eski %75 / 30 kova degil.
+    """
+
+    risen = pipeline.percentile_level(10, [10] * 8 + [6] * 10, 18, 0.60)
+    assert risen == 10.0
+    dropped = pipeline.percentile_level(4, [4] * 12 + [10] * 6, 18, 0.60)
+    assert dropped == 4.0
+
+
 def test_empty_votes_expired() -> None:
     """Canli anahtar yoksa cihaz pencere disi."""
 
@@ -711,6 +723,37 @@ def test_zero_people_sets_background_and_keeps_the_line(client) -> None:
     reset = client.post("/calibration/reset")
     assert reset.status_code == 200
     assert abs(reset.json()["zero_offset"] - 1.0) < 1e-6
+
+
+def test_hand_background_ignores_the_busy_floor(client) -> None:
+    """
+    Elle girilen dara, dolu 5 dk tabaninin altinda da ustunde de kalir.
+    Otomatik dugmesi kilidi acar. Negatif sayi kabul edilmez.
+    """
+
+    saved = client.post("/calibration/background", json={"offset": 3.5})
+    assert saved.status_code == 200
+    assert abs(saved.json()["zero_offset"] - 3.5) < 1e-6
+
+    for _ in range(settings.dara_floor_samples):
+        store.push_dara_sample(50)
+    current = client.get("/occupancy/current").json()
+    assert abs(current["zero_offset"] - 3.5) < 1e-6
+    assert current["background_pinned"] is True
+
+    for _ in range(settings.dara_floor_samples):
+        store.push_dara_sample(1)
+    held = client.get("/occupancy/current").json()
+    assert abs(held["zero_offset"] - 3.5) < 1e-6
+
+    released = client.post("/calibration/background/auto")
+    assert released.status_code == 200
+    after = client.get("/occupancy/current").json()
+    assert after["background_pinned"] is False
+    assert abs(after["zero_offset"] - 1.0) < 1e-6
+
+    rejected = client.post("/calibration/background", json={"offset": -2})
+    assert rejected.status_code == 422
 
 
 def test_open_heat_bucket_is_replaced(tmp_path, monkeypatch) -> None:

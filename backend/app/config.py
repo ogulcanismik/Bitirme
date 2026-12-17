@@ -97,12 +97,13 @@ class Settings:
         self.stable_confirm = 4
 
         # level_window: cihaz sayisi kac kova tepesine bakar (adet).
-        # 30 kova * 20 sn yaklasik 10 dakika.
-        self.level_window = int(os.getenv("LEVEL_WINDOW", "30"))
+        # 18 kova * 20 sn yaklasik 6 dakika. Eski 30 kova dususu ~7 dk bekletiyordu.
+        self.level_window = int(os.getenv("LEVEL_WINDOW", "18"))
 
         # level_percentile: siralanmis tepelerin hangi noktasi yayinlanir (0 ile 1).
-        # 0.75: kisa ziplama sayiyi yukari cekmez, kisa sessizlik asagi cekmez.
-        self.level_percentile = float(os.getenv("LEVEL_PERCENTILE", "0.75"))
+        # 0.60: kalici yukselis ~3 dk, kalici dusus ~4 dk. Tek kova ikisini de oynatmaz.
+        # Eski 0.75 dususu bilerek yavaslatiyordu; o bosluk burada kisaldi.
+        self.level_percentile = float(os.getenv("LEVEL_PERCENTILE", "0.60"))
 
         # heat_rows, heat_cols: oda izgarasi (adet). 10x10, masa cozunurlugu degil.
         self.heat_rows = 10

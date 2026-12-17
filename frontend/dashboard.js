@@ -227,6 +227,7 @@ function buildCurrent(activeDevices, nowMs) {
     nodeCount: 3,
     nodesOnline: 3,
     updatedAt: new Date(nowMs).toISOString(),
+    backgroundPinned: false,
   };
 }
 
@@ -330,6 +331,8 @@ function normalizeCurrent(raw) {
     nodesOnline: num(body.nodes_online, 0),
     updatedAt: body.updated_at || new Date().toISOString(),
     teachingSamples: num(body.teaching_samples, 0),
+    // backgroundPinned: elle girilen dara. True ise sessiz taban sayiyi ezmez.
+    backgroundPinned: body.background_pinned === true,
     // heatmap: 10x10 pay ve node noktalari. API gondermezse null.
     heatmap: body.heatmap || null,
   };
@@ -1069,6 +1072,7 @@ function paint() {
   }
 
   paintTeaching(current);
+  paintOffset(current);
   drawChart();
   drawHeatmap();
   drawNodes(!room);
@@ -1320,6 +1324,117 @@ async function resetLessons() {
 }
 
 /*
+ * paintOffset
+ * Elle dara alani. Canli degilken kapali. Odak disindayken kutuyu guncel sayiya yazar.
+ */
+function paintOffset(current) {
+  const note = document.getElementById('offset-note');
+  const input = document.getElementById('offset-input');
+  const save = document.getElementById('offset-save');
+  const auto = document.getElementById('offset-auto');
+  if (!note || !input) {
+    return;
+  }
+  const live = mode === 'live' && status === 'live';
+  input.disabled = !live;
+  if (save) {
+    save.disabled = !live;
+  }
+  if (auto) {
+    auto.disabled = !live;
+  }
+  if (!live) {
+    note.textContent = 'Switch to Live, then enter the background in devices.';
+    return;
+  }
+  if (document.activeElement !== input && current) {
+    input.value = fmt(current.zeroOffset);
+  }
+  if (current && current.backgroundPinned) {
+    note.textContent = 'Background is the number you entered. The quiet-room floor will not change it.';
+  } else {
+    note.textContent = 'Background follows the quiet floor. It drops when the room is quiet and rises by at most one device per hour.';
+  }
+}
+
+/*
+ * saveOffset
+ * POST /calibration/background. Girilen cihaz adedi kilitlenir.
+ */
+async function saveOffset(event) {
+  event.preventDefault();
+  const note = document.getElementById('offset-note');
+  const button = document.getElementById('offset-save');
+  const input = document.getElementById('offset-input');
+  const offset = Number(input.value);
+  if (!API_BASE || mode !== 'live' || status !== 'live') {
+    note.textContent = 'Switch to Live, then enter the background in devices.';
+    return;
+  }
+  if (!Number.isFinite(offset) || offset < 0 || offset > 500) {
+    note.textContent = 'Enter a background from 0 to 500.';
+    return;
+  }
+  button.disabled = true;
+  note.textContent = 'Saving this background.';
+  const ctrl = new AbortController();
+  const timer = setTimeout(function () {
+    ctrl.abort();
+  }, 15000);
+  try {
+    const res = await fetch(API_BASE + '/calibration/background', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ offset: Math.round(offset * 100) / 100 }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      throw new Error('HTTP ' + res.status);
+    }
+    await pull();
+  } catch (err) {
+    note.textContent = 'The background was not saved. The API did not answer.';
+    button.disabled = false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/*
+ * releaseOffset
+ * POST /calibration/background/auto. Kilit acilir, sessiz taban yine devreye girer.
+ */
+async function releaseOffset() {
+  const note = document.getElementById('offset-note');
+  const button = document.getElementById('offset-auto');
+  if (!API_BASE || mode !== 'live' || status !== 'live') {
+    note.textContent = 'Switch to Live, then enter the background in devices.';
+    return;
+  }
+  button.disabled = true;
+  note.textContent = 'Returning the background to the quiet floor.';
+  const ctrl = new AbortController();
+  const timer = setTimeout(function () {
+    ctrl.abort();
+  }, 15000);
+  try {
+    const res = await fetch(API_BASE + '/calibration/background/auto', {
+      method: 'POST',
+      signal: ctrl.signal,
+    });
+    if (!res.ok) {
+      throw new Error('HTTP ' + res.status);
+    }
+    await pull();
+  } catch (err) {
+    note.textContent = 'Automatic background was not restored. The API did not answer.';
+    button.disabled = false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/*
  * applyCustomRange
  * From/To takvim gunlerini grafik penceresi yapar. Ters sirada yazilirsa yer degistirir.
  */
@@ -1390,6 +1505,18 @@ function bindControls() {
   if (teachReset) {
     teachReset.addEventListener('click', function () {
       resetLessons();
+    });
+  }
+  const offsetForm = document.getElementById('offset-form');
+  if (offsetForm) {
+    offsetForm.addEventListener('submit', function (event) {
+      saveOffset(event);
+    });
+  }
+  const offsetAuto = document.getElementById('offset-auto');
+  if (offsetAuto) {
+    offsetAuto.addEventListener('click', function () {
+      releaseOffset();
     });
   }
 }

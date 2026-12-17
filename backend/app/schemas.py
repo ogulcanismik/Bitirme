@@ -39,8 +39,9 @@ class IngestBatch(BaseModel):
     node_id: int = Field(ge=1, le=3)
     # sent_at_ms: kart millis(). Pencere sunucu saatine gore tutulur.
     sent_at_ms: int = Field(ge=0, le=4294967295)
-    wifi: list[WifiSighting] = Field(default_factory=list, max_length=128)
-    ble: list[BleSighting] = Field(default_factory=list, max_length=128)
+    # wifi / ble: bu turdaki gozlemler. Halka 256. Daha uzunu 422 olur.
+    wifi: list[WifiSighting] = Field(default_factory=list, max_length=256)
+    ble: list[BleSighting] = Field(default_factory=list, max_length=256)
 
 
 class IngestResult(BaseModel):
@@ -88,6 +89,8 @@ class CurrentResponse(BaseModel):
     updated_at: str
     # teaching_samples: uygulanan ders adedi. Ilk ders de egim ve kaymayi oynatir.
     teaching_samples: int = 0
+    # background_pinned: True ise dara elle girildi. Otomatik taban onu degistirmez.
+    background_pinned: bool = False
     # heatmap: odanin hangi bolgesi daha dolu. Cihaz listesi degil.
     heatmap: Heatmap
 
@@ -121,6 +124,13 @@ class NodesResponse(BaseModel):
     """GET /nodes. Her zaman 1, 2 ve 3. Sessiz kart online=false."""
 
     nodes: list[NodeStatus]
+
+
+class BackgroundOffsetBody(BaseModel):
+    """Elle girilen dara. Birim: cihaz. 5 dk tabani bu sayiyi ezmez."""
+
+    # offset: bos odada hep duyulan radyo adedi. 0 da gecerli (sabit radyo yok).
+    offset: float = Field(ge=0, le=500)
 
 
 class CalibrationSample(BaseModel):

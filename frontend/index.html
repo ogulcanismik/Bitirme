@@ -167,9 +167,19 @@
           <button type="button" id="teach-reset" class="teach-reset">Reset</button>
         </form>
         <p id="teach-note" class="cal-note">The line starts at the default. One count is enough to move it.</p>
+        <p class="panel-sub offset-lead">Or set the background yourself. The count subtracts this many devices before it estimates people.</p>
+        <form id="offset-form" class="teach-form">
+          <label for="offset-input">
+            Background offset
+            <input id="offset-input" type="number" min="0" max="500" step="0.1" value="1.6" required />
+          </label>
+          <button type="submit" id="offset-save">Set background</button>
+          <button type="button" id="offset-auto" class="teach-reset">Automatic</button>
+        </form>
+        <p id="offset-note" class="cal-note">Background follows the quiet floor until you enter a number.</p>
       </section>
 
     </div>
-    <script type="module" src="./dashboard.js?v=2"></script>
+    <script type="module" src="./dashboard.js?v=3"></script>
   </body>
 </html>

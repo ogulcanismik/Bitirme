@@ -159,10 +159,10 @@ def percentile_level(current: int, previous: list[int], window: int, fraction: f
     Son kova tepelerinin yuzdeligi. Kisa kilit ve kisa MAC degisimi bu cizgiyi oynatmaz.
     current: bu andaki kontrollu sayim (adet).
     previous: kova tepeleri, yeniden eskiye. Ilk eleman acik kovanin tepesidir.
-    window: kac kova. 30 kova * 20 sn yaklasik 10 dakika.
-    fraction: 0.75 ise siralanmis listenin uste yakin noktasi.
-    Yukselis icin pencerenin yaklasik ceyregi yeni sayida kalmali (~3 dk).
-    Dusus icin cogunluk dusmeli (~7 dk). Ekran kilidi aradaki boslugu dusurmez.
+    window: kac kova. 18 kova * 20 sn yaklasik 6 dakika.
+    fraction: 0.60 ise sirali listenin ortaya yakin ust noktasi.
+    Yukselis icin yaklasik 8 yeni kova yeter (~3 dk).
+    Dusus icin yaklasik 12 kova yeter (~4 dk). Eski 0.75 / 30 kova dususu ~7 dk tutuyordu.
     """
 
     size = int(window)
@@ -656,12 +656,14 @@ def compose_current(
     updated_at: str,
     teaching_samples: int = 0,
     heatmap: dict | None = None,
+    background_pinned: bool = False,
 ) -> dict:
     """
     Panelin GET /occupancy/current sozlesmesi.
     Anahtar isimleri yilan_case; MAC alani eklenmez.
     teaching_samples: ogretim modunda kaydedilen kisi sayisi adedi.
     heatmap: 10x10 pay. Verilmezse bos oda (100 sifir ve uc kart noktasi).
+    background_pinned: True ise dara elle girildi, otomatik taban onu degistirmez.
     """
 
     headcount = estimate_headcount(active_devices, zero_offset_value, slope, intercept)
@@ -679,5 +681,6 @@ def compose_current(
         "nodes_online": nodes_online,
         "updated_at": updated_at,
         "teaching_samples": int(teaching_samples),
+        "background_pinned": bool(background_pinned),
         "heatmap": heatmap,
     }

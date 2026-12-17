@@ -205,6 +205,16 @@ def init_db() -> None:
                 )
                 """,
             )
+            # background_hand: 1 ise dara elle kilitli. 5 dk tabani o sayiyi ezmez.
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS background_hand (
+                    id INTEGER PRIMARY KEY,
+                    pinned INTEGER NOT NULL
+                )
+                """,
+            )
         else:
             # history: grafik. t_ms sunucu unix milisaniye.
             _exec(
@@ -251,6 +261,16 @@ def init_db() -> None:
                     id INTEGER PRIMARY KEY,
                     device_offset REAL NOT NULL,
                     raised_at_ms INTEGER NOT NULL
+                )
+                """,
+            )
+            # background_hand: 1 ise dara elle kilitli. 5 dk tabani o sayiyi ezmez.
+            _exec(
+                conn,
+                """
+                CREATE TABLE IF NOT EXISTS background_hand (
+                    id INTEGER PRIMARY KEY,
+                    pinned INTEGER NOT NULL
                 )
                 """,
             )
@@ -492,7 +512,7 @@ def push_average_sample(active_devices: int) -> None:
 
     client = get_redis()
     client.lpush("avg:samples", str(int(active_devices)))
-    # LTRIM 0 .. window-1: en yeni `level_window` kova tepesi kalir (~10 dk).
+    # LTRIM 0 .. window-1: en yeni `level_window` kova tepesi kalir (~6 dk).
     last_index = settings.level_window - 1
     if last_index < 0:
         last_index = 0
@@ -854,6 +874,53 @@ def save_background(offset: float, raised_at_ms: int) -> None:
                 conn,
                 "UPDATE background_offset SET device_offset = ?, raised_at_ms = ? WHERE id = 1",
                 (float(offset), int(raised_at_ms)),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def background_is_hand() -> bool:
+    """
+    Dara elle kilitli mi.
+    True ise yayinlanan sayi kayitli cihaz adedidir. Sessiz taban onu degistirmez.
+    Kayit yoksa False: otomatik taban kullanilir.
+    """
+
+    conn = _connect_db()
+    try:
+        row = _exec(
+            conn,
+            "SELECT pinned FROM background_hand WHERE id = 1",
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return False
+    return int(row[0]) == 1
+
+
+def set_background_hand(pinned: bool) -> None:
+    """
+    Elle dara kilidini yazar.
+    pinned True: panelden girilen sayi durur. False: 5 dk tabani yine devreye girer.
+    """
+
+    flag = 1 if pinned else 0
+    conn = _connect_db()
+    try:
+        existing = _exec(conn, "SELECT id FROM background_hand WHERE id = 1").fetchone()
+        if existing is None:
+            _exec(
+                conn,
+                "INSERT INTO background_hand (id, pinned) VALUES (1, ?)",
+                (flag,),
+            )
+        else:
+            _exec(
+                conn,
+                "UPDATE background_hand SET pinned = ? WHERE id = 1",
+                (flag,),
             )
         conn.commit()
     finally:

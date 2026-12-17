@@ -563,6 +563,10 @@ button:focus-visible {
   }
 }
 
+.offset-lead {
+  margin-top: 18px;
+}
+
 .teach-form {
   display: flex;
   flex-wrap: wrap;
